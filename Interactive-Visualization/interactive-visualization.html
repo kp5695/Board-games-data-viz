@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+
+<head>
+  <title>Games Rating: 2015 - 2019</title>
+  <meta charset="utf-8">
+  <style>
+
+  </style>
+</head>
+
+<body>
+  <script type="text/javascript" src="../lib/d3.v5.min.js"></script>
+  <script type="text/javascript" src="../lib/d3-dsv.min.js"></script>
+
+
+
+  <script>
+    // define the dimensions and margins for the line chart
+    // Use the Margin Convention referenced in the HW document to layout your graph
+    var margin = { top: 80, right: 180, bottom: 60, left: 60 },
+      width = 800 - margin.left - margin.right,
+      height = 500 - margin.top - margin.bottom;
+
+    // define the dimensions and margins for the bar chart
+    var margin2 = { top: 60, right: 40, bottom: 60, left: 60 },
+      width2 = 800 - margin2.left - margin2.right,
+      height2 = 400 - margin2.top - margin2.bottom;
+
+    // append svg element to the body of the page
+    // set dimensions and position of the svg element
+    let svg = d3
+      .select("body")
+      .append("svg")
+      .attr("id", "line_chart")
+      .attr("width", width + margin.left + margin.right)
+      .attr("height", height + margin.top + margin.bottom)
+      .append("g")
+      .attr("id", "container")
+      .attr("transform", "translate(" + margin.left + "," + margin.top + ")");
+
+    // groups for line chart
+    let linesGroup = svg.append("g").attr("id", "lines");
+    let xAxisLinesGroup = svg.append("g")
+      .attr("id", "x-axis-lines")
+      .attr("transform", "translate(0," + height + ")");
+    let yAxisLinesGroup = svg.append("g").attr("id", "y-axis-lines");
+    let circlesGroup = svg.append("g").attr("id", "circles");
+    let legendGroup = svg.append("g").attr("id", "legend");
+
+    // title and credit text
+    svg.append("text")
+      .attr("id", "line_chart_title")
+      .attr("x", width / 2)
+      .attr("y", -margin.top / 2)
+      .attr("text-anchor", "middle")
+      .attr("font-size", "18px")
+      .attr("font-weight", "bold")
+      .text("Board games by Rating 2015-2019");
+
+    svg.append("text")
+      .attr("id", "credit")
+      .attr("x", width / 2)
+      .attr("y", -margin.top / 2 + 20)
+      .attr("text-anchor", "middle")
+      .attr("font-size", "12px")
+      .text("YOUR-NAME-HERE");
+
+    // axis labels for line chart
+    svg.append("text")
+      .attr("x", width / 2)
+      .attr("y", height + 40)
+      .attr("text-anchor", "middle")
+      .text("Rating");
+
+    svg.append("text")
+      .attr("transform", "rotate(-90)")
+      .attr("x", -height / 2)
+      .attr("y", -40)
+      .attr("text-anchor", "middle")
+      .text("Count");
+
+    // bar chart title and svg skeleton (hidden until mouseover)
+    let barChartTitleDiv = d3.select("body")
+      .append("div")
+      .attr("id", "bar_chart_title")
+      .style("display", "none");
+
+    let svgBarWrapper = d3.select("body")
+      .append("svg")
+      .attr("id", "bar_chart")
+      .style("display", "none")
+      .attr("width", width2 + margin2.left + margin2.right)
+      .attr("height", height2 + margin2.top + margin2.bottom);
+
+    let svgBar = svgBarWrapper
+      .append("g")
+      .attr("id", "container_2")
+      .attr("transform", "translate(" + margin2.left + "," + margin2.top + ")");
+
+    let gridBarsGroup = svgBar.append("g").attr("id", "grid-bars");
+    let barsGroup = svgBar.append("g").attr("id", "bars");
+    let xAxisBarsGroup = svgBar.append("g")
+      .attr("id", "x-axis-bars")
+      .attr("transform", "translate(0," + height2 + ")");
+    let yAxisBarsGroup = svgBar.append("g").attr("id", "y-axis-bars");
+
+    svgBar.append("text")
+      .attr("id", "bar_x_axis_label")
+      .attr("x", width2 / 2)
+      .attr("y", height2 + 40)
+      .attr("text-anchor", "middle")
+      .text("Number of users");
+
+    svgBar.append("text")
+      .attr("id", "bar_y_axis_label")
+      .attr("transform", "rotate(-90)")
+      .attr("x", -height2 / 2)
+      .attr("y", -40)
+      .attr("text-anchor", "middle")
+      .text("Games");
+
+    // Fetch the data
+    var pathToCsv = "average-rating.csv";
+
+    d3.dsv(",", pathToCsv, function (d) {
+      return {
+        name: d.name,
+        year: +d.year,
+        average_rating: +d.average_rating,
+        users_rated: +d.users_rated
+      };
+    }).then(function (data) {
+      console.log(data); // you should see the data in your browser's developer tools console
+
+      // filter for years 2015-2019
+      var filtered = data.filter(function (d) {
+        return d.year >= 2015 && d.year <= 2019;
+      });
+
+      // compute maximum floored rating for these years
+      var maxRating = d3.max(filtered, function (d) {
+        return Math.floor(d.average_rating);
+      });
+
+      var years = d3.range(2015, 2020);
+
+      // initialize rating-count arrays with zeros for all ratings 0..maxRating
+      var ratingCountsByYear = {};
+      years.forEach(function (year) {
+        var arr = [];
+        for (var r = 0; r <= maxRating; r++) {
+          arr.push({ year: year, rating: r, count: 0 });
+        }
+        ratingCountsByYear[year] = arr;
+      });
+
+      // aggregate counts
+      filtered.forEach(function (d) {
+        var r = Math.floor(d.average_rating);
+        if (r < 0) r = 0;
+        if (r > maxRating) r = maxRating;
+        var bucket = ratingCountsByYear[d.year][r];
+        if (bucket) {
+          bucket.count += 1;
+        }
+      });
+
+      // flatten all data for scales
+      var allCounts = [];
+      years.forEach(function (year) {
+        allCounts = allCounts.concat(ratingCountsByYear[year]);
+      });
+
+      var yMax = d3.max(allCounts, function (d) { return d.count; }) || 0;
+
+      // define scales (axes must start at 0)
+      var xScale = d3.scaleLinear()
+        .domain([0, maxRating])
+        .range([0, width]);
+
+      var yScale = d3.scaleLinear()
+        .domain([0, yMax])
+        .range([height, 0]);
+
+      // axes
+      var xAxis = d3.axisBottom(xScale).ticks(maxRating + 1);
+      var yAxis = d3.axisLeft(yScale);
+
+      xAxisLinesGroup.call(xAxis);
+      yAxisLinesGroup.call(yAxis);
+
+      // line generator
+      var line = d3.line()
+        .x(function (d) { return xScale(d.rating); })
+        .y(function (d) { return yScale(d.count); });
+
+      // color scale for years
+      var color = d3.scaleOrdinal()
+        .domain(years)
+        .range(d3.schemeCategory10.slice(0, years.length));
+
+      // draw lines
+      years.forEach(function (year) {
+        linesGroup.append("path")
+          .datum(ratingCountsByYear[year])
+          .attr("fill", "none")
+          .attr("stroke", color(year))
+          .attr("stroke-width", 2)
+          .attr("d", line);
+      });
+
+      // Helper: get top N games by users_rated for a given year and rating
+      function getTopGamesForYearRating(year, rating, n) {
+        var subset = filtered.filter(function (d) {
+          return d.year === year && Math.floor(d.average_rating) === rating;
+        });
+        subset.sort(function (a, b) { return b.users_rated - a.users_rated; });
+        return subset.slice(0, n);
+      }
+
+      // Update and show bar chart for hovered (year, rating)
+      function updateAndShowBarChart(year, rating) {
+        var topGames = getTopGamesForYearRating(year, rating, 5);
+        if (topGames.length === 0) return;
+
+        barChartTitleDiv
+          .text("Top 5 Most Rated Games of " + year + " with Rating " + rating)
+          .style("display", "block");
+        svgBarWrapper.style("display", "block");
+
+        // Game names: first 10 chars; order descending by users_rated (already sorted)
+        var gameLabels = topGames.map(function (d) {
+          return d.name.length > 10 ? d.name.substring(0, 10) : d.name;
+        });
+        var maxUsers = d3.max(topGames, function (d) { return d.users_rated; });
+
+        var xScaleBar = d3.scaleLinear()
+          .domain([0, maxUsers])
+          .range([0, width2]);
+        var yScaleBar = d3.scaleBand()
+          .domain(gameLabels)
+          .range([0, height2])
+          .padding(0.2);
+
+        xAxisBarsGroup.call(d3.axisBottom(xScaleBar));
+        yAxisBarsGroup.call(d3.axisLeft(yScaleBar));
+
+        // Vertical grid lines at x-axis ticks
+        gridBarsGroup.selectAll("line").remove();
+        var xTicks = xScaleBar.ticks();
+        gridBarsGroup.selectAll("line")
+          .data(xTicks)
+          .enter()
+          .append("line")
+          .attr("x1", function (t) { return xScaleBar(t); })
+          .attr("x2", function (t) { return xScaleBar(t); })
+          .attr("y1", 0)
+          .attr("y2", height2)
+          .attr("stroke", "#ddd")
+          .attr("stroke-width", 1);
+
+        barsGroup.selectAll("rect").remove();
+        barsGroup.selectAll("rect")
+          .data(topGames)
+          .enter()
+          .append("rect")
+          .attr("x", 0)
+          .attr("y", function (d) {
+            var label = d.name.length > 10 ? d.name.substring(0, 10) : d.name;
+            return yScaleBar(label);
+          })
+          .attr("width", function (d) { return xScaleBar(d.users_rated); })
+          .attr("height", yScaleBar.bandwidth())
+          .attr("fill", "steelblue");
+      }
+
+      function hideBarChart() {
+        barChartTitleDiv.style("display", "none");
+        svgBarWrapper.style("display", "none");
+      }
+
+      var circleRadiusNormal = 3;
+      var circleRadiusHover = 8;
+
+      // draw circles at each data point with mouseover/mouseout
+      years.forEach(function (year) {
+        circlesGroup.selectAll(".circle-" + year)
+          .data(ratingCountsByYear[year])
+          .enter()
+          .append("circle")
+          .attr("class", "circle-" + year)
+          .attr("cx", function (d) { return xScale(d.rating); })
+          .attr("cy", function (d) { return yScale(d.count); })
+          .attr("r", circleRadiusNormal)
+          .attr("fill", color(year))
+          .on("mouseover", function (d) {
+            d3.select(this).attr("r", circleRadiusHover);
+            if (d.count > 0) {
+              updateAndShowBarChart(d.year, d.rating);
+            }
+          })
+          .on("mouseout", function (d) {
+            d3.select(this).attr("r", circleRadiusNormal);
+            hideBarChart();
+          })
+          .append("title")
+          .text(function (d) {
+            return "Year: " + d.year +
+              "\nRating: " + d.rating +
+              "\nCount: " + d.count;
+          });
+      });
+
+      // legend on the right
+      var legendItemHeight = 20;
+      years.forEach(function (year, i) {
+        var legendItem = legendGroup.append("g")
+          .attr("transform", "translate(" + (width + 20) + "," + (i * legendItemHeight) + ")");
+
+        legendItem.append("circle")
+          .attr("cx", 0)
+          .attr("cy", 0)
+          .attr("r", 5)
+          .attr("fill", color(year));
+
+        legendItem.append("text")
+          .attr("x", 10)
+          .attr("y", 4)
+          .text(year);
+      });
+
+    }).catch(function (error) {
+      console.log(error);
+    });
+
+  </script>
+
+</body>

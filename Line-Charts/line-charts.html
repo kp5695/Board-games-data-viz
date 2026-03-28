@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+
+<head>
+  <title>Line Charts</title>
+  <meta charset="utf-8">
+
+  <script type="text/javascript" src="../lib/d3.v5.min.js"></script>
+ <style>
+    body { font-family: Arial, sans-serif; }
+
+    .line {
+      fill: none;
+      stroke-width: 2px;
+    }
+  </style>
+</head>
+
+<body>
+  <div id='signature'>YOUR-NAME-HERE</div>
+
+  <script>
+
+// ===============================
+// Margin Convention
+// ===============================
+
+var margin = {top: 60, right: 150, bottom: 60, left: 80},
+    width = 960 - margin.left - margin.right,
+    height = 500 - margin.top - margin.bottom;
+
+
+// ===============================
+// Create SVG (ROOT NODE)
+// ===============================
+
+var svg = d3.select("body")
+  .append("svg")
+  .attr("id", "svg-a")
+  .attr("width", width + margin.left + margin.right)
+  .attr("height", height + margin.top + margin.bottom);
+
+
+// ===============================
+// Title
+// ===============================
+
+svg.append("text")
+  .attr("id", "title-a")
+  .attr("x", (width + margin.left + margin.right) / 2)
+  .attr("y", 30)
+  .attr("text-anchor", "middle")
+  .style("font-size", "16px")
+  .style("font-weight", "bold")
+  .text("Number of Ratings 2016-2020");
+
+
+// ===============================
+// Plot Container
+// ===============================
+
+var plot = svg.append("g")
+  .attr("id", "plot-a")
+  .attr("transform", "translate(" + margin.left + "," + margin.top + ")");
+
+
+// ===============================
+// Subgroups Required by DOM
+// ===============================
+
+var linesGroup = plot.append("g")
+  .attr("id", "lines-a");
+
+var xAxisGroup = plot.append("g")
+  .attr("id", "x-axis-a")
+  .attr("transform", "translate(0," + height + ")");
+
+var yAxisGroup = plot.append("g")
+  .attr("id", "y-axis-a");
+
+
+// ===============================
+// Data + Scales
+// ===============================
+
+var games = [
+  "Catan",
+  "Dominion",
+  "Codenames",
+  "Terraforming Mars",
+  "Gloomhaven",
+  "Magic: The Gathering",
+  "Dixit",
+  "Monopoly"
+];
+
+var color = d3.scaleOrdinal(d3.schemeCategory10).domain(games);
+
+var parseDate = d3.timeParse("%Y-%m-%d");
+
+d3.csv("boardgame_ratings.csv").then(function(data) {
+
+  // Parse + convert
+  data.forEach(function(d) {
+    d.date = parseDate(d.date);
+    games.forEach(function(game) {
+      d[game] = +d[game + "=count"];
+    });
+  });
+
+  // X Scale
+  var x = d3.scaleTime()
+    .domain(d3.extent(data, d => d.date))
+    .range([0, width]);
+
+  // Y Scale: linear, domain based on data
+  var yMax = d3.max(data, function(d) {
+    return d3.max(games, function(game) { return d[game]; });
+  });
+
+  var y = d3.scaleLinear()
+    .domain([0, yMax])
+    .range([height, 0]);
+
+  // Axes
+  var xAxis = d3.axisBottom(x)
+    .ticks(d3.timeMonth.every(3))
+    .tickFormat(d3.timeFormat("%b %y"));
+
+  // Explicit y-ticks at 0, 10k, ..., 90k
+  var yAxis = d3.axisLeft(y)
+    .tickValues(d3.range(0, 100000, 10000))
+    .tickFormat(d3.format(",d"));
+
+  xAxisGroup.call(xAxis);
+  yAxisGroup.call(yAxis);
+
+
+  // ===============================
+  // Axis Labels (INSIDE axis groups)
+  // ===============================
+
+  xAxisGroup.append("text")
+    .attr("x", width / 2)
+    .attr("y", 45)
+    .attr("fill", "black")
+    .attr("text-anchor", "middle")
+    .text("Month");
+
+  yAxisGroup.append("text")
+    .attr("transform", "rotate(-90)")
+    .attr("x", -height / 2)
+    .attr("y", -55)
+    .attr("fill", "black")
+    .attr("text-anchor", "middle")
+    .text("Num of Ratings");
+
+
+  // ===============================
+  // Line Generator
+  // ===============================
+
+  var line = d3.line()
+    .x(d => x(d.date))
+    .y(d => y(d.value));
+
+
+  // ===============================
+  // Draw Lines + Labels
+  // ===============================
+
+  games.forEach(function(game) {
+
+    var gameData = data.map(function(d) {
+      return { date: d.date, value: d[game] };
+    });
+
+    // Line
+    linesGroup.append("path")
+      .datum(gameData)
+      .attr("class", "line")
+      .attr("stroke", color(game))
+      .attr("d", line);
+
+    // Label at end (slightly to the right of last point)
+    var last = gameData[gameData.length - 1];
+
+    linesGroup.append("text")
+      .attr("x", x(last.date) + 5)
+      .attr("y", y(last.value))
+      .attr("fill", color(game))
+      .attr("dy", "0.35em")
+      .text(game);
+  });
+
+});
+
+</script>
+
+
+<script>
+
+// ============================================
+// Q3.2  Adding board game rankings
+// ============================================
+
+// Margin Convention
+var marginB = {top: 60, right: 180, bottom: 60, left: 80},
+    widthB = 960 - marginB.left - marginB.right,
+    heightB = 500 - marginB.top - marginB.bottom;
+
+
+// SVG ROOT
+var svgB = d3.select("body")
+  .append("svg")
+  .attr("id", "svg-b")
+  .attr("width", widthB + marginB.left + marginB.right)
+  .attr("height", heightB + marginB.top + marginB.bottom);
+
+
+// Title
+svgB.append("text")
+  .attr("id", "title-b")
+  .attr("x", (widthB + marginB.left + marginB.right) / 2)
+  .attr("y", 30)
+  .attr("text-anchor", "middle")
+  .style("font-size", "16px")
+  .style("font-weight", "bold")
+  .text("Number of Ratings 2016–2020 with Rankings");
+
+
+// Plot Container
+var plotB = svgB.append("g")
+  .attr("id", "plot-b")
+  .attr("transform", "translate(" + marginB.left + "," + marginB.top + ")");
+
+
+// Required Groups
+var linesB = plotB.append("g").attr("id", "lines-b");
+var xAxisB = plotB.append("g")
+  .attr("id", "x-axis-b")
+  .attr("transform", "translate(0," + heightB + ")");
+var yAxisB = plotB.append("g").attr("id", "y-axis-b");
+var symbolsB = plotB.append("g").attr("id", "symbols-b");
+var legendB = plotB.append("g").attr("id", "legend-b");
+
+
+// Data Setup
+var rankGames = [
+  "Catan",
+  "Codenames",
+  "Terraforming Mars",
+  "Gloomhaven"
+];
+
+d3.csv("boardgame_ratings.csv").then(function(data) {
+
+  data.forEach(function(d) {
+    d.date = parseDate(d.date);
+
+    games.forEach(function(game) {
+      d[game] = +d[game + "=count"];
+      d[game + "_rank"] = +d[game + "=rank"];
+    });
+  });
+
+  // Scales
+  var x = d3.scaleTime()
+    .domain(d3.extent(data, d => d.date))
+    .range([0, widthB]);
+
+  // Linear y-scale with domain from data
+  var yMaxB = d3.max(data, function(d) {
+    return d3.max(games, function(game) { return d[game]; });
+  });
+
+  var y = d3.scaleLinear()
+    .domain([0, yMaxB])
+    .range([heightB, 0]);
+
+  // Axes
+  var xAxis = d3.axisBottom(x)
+    .ticks(d3.timeMonth.every(3))
+    .tickFormat(d3.timeFormat("%b %y"));
+
+  // Explicit y-ticks at 0, 10k, ..., 90k
+  var yAxis = d3.axisLeft(y)
+    .tickValues(d3.range(0, 100000, 10000))
+    .tickFormat(d3.format(",d"));
+
+  xAxisB.call(xAxis);
+  yAxisB.call(yAxis);
+
+  // Axis Labels
+  xAxisB.append("text")
+    .attr("x", widthB / 2)
+    .attr("y", 45)
+    .attr("fill", "black")
+    .attr("text-anchor", "middle")
+    .text("Month");
+
+  yAxisB.append("text")
+    .attr("transform", "rotate(-90)")
+    .attr("x", -heightB / 2)
+    .attr("y", -55)
+    .attr("fill", "black")
+    .attr("text-anchor", "middle")
+    .text("Num of Ratings");
+
+
+  // Line Generator
+  var line = d3.line()
+    .x(d => x(d.date))
+    .y(d => y(d.value));
+
+
+  // Draw Lines
+  games.forEach(function(game) {
+
+    var gameData = data.map(d => ({
+      date: d.date,
+      value: d[game]
+    }));
+
+    linesB.append("path")
+      .datum(gameData)
+      .attr("class", "line")
+      .attr("stroke", color(game))
+      .attr("d", line);
+
+    // line label (slightly to the right of last point)
+    var last = gameData[gameData.length - 1];
+
+    linesB.append("text")
+      .attr("x", x(last.date) + 5)
+      .attr("y", y(last.value))
+      .attr("fill", color(game))
+      .attr("dy", "0.35em")
+      .text(game);
+  });
+
+
+  // ============================================
+  // Add Ranking Circles Every 3 Months
+  // ============================================
+
+  var tickDates = x.ticks(d3.timeMonth.every(3));
+
+  rankGames.forEach(function(game) {
+
+    tickDates.forEach(function(tickDate) {
+
+      var point = data.find(d => +d.date === +tickDate);
+
+      if (point) {
+
+        var cx = x(point.date);
+        var cy = y(point[game]);
+
+        // Circle
+        symbolsB.append("circle")
+          .attr("cx", cx)
+          .attr("cy", cy)
+          .attr("r", 12)
+          .attr("fill", color(game));
+
+        // Ranking Text
+        symbolsB.append("text")
+          .attr("x", cx)
+          .attr("y", cy)
+          .attr("text-anchor", "middle")
+          .attr("dy", "0.35em")
+          .attr("fill", "white")
+          .style("font-size", "9px")
+          .text(point[game + "_rank"]);
+      }
+
+    });
+  });
+
+
+  // ============================================
+  // Legend (Outside Plot Area)
+  // ============================================
+
+  // place legend in the right / bottom margin
+  var legendX = widthB + 40;
+  var legendY = heightB + 20;
+
+ // Black filled circle
+legendB.append("circle")
+  .attr("cx", legendX)
+  .attr("cy", legendY)
+  .attr("r", 12)
+  .attr("fill", "black");
+
+// Text inside circle
+legendB.append("text")
+  .attr("x", legendX)
+  .attr("y", legendY)
+  .attr("text-anchor", "middle")
+  .attr("dy", "0.35em")
+  .attr("fill", "white")
+  .style("font-size", "9px")
+  .text("rank");
+
+// Legend label text
+legendB.append("text")
+  .attr("x", legendX + 25)
+  .attr("y", legendY)
+  .attr("dy", "0.35em")
+  .attr("fill", "black")
+  .text("BoardGameGeek Rank");
+
+
+// ============================================
+// Q3.3-1  Square Root Scale
+// ============================================
+
+// Margin Convention
+
+var svgC1 = d3.select("body")
+    .append("svg")
+    .attr("id", "svg-c-1")
+    .attr("width", widthB + marginB.left + marginB.right)
+    .attr("height", heightB + marginB.top + marginB.bottom);
+
+  svgC1.append("text")
+  .attr("id", "title-c-1")
+  .attr("x", (widthB + marginB.left + marginB.right) / 2)
+  .attr("y", 30)
+  .attr("text-anchor", "middle")
+  .style("font-weight", "bold")
+  .text("Number of Ratings 2016–2020 (Square root Scale)");
+
+  var plotC1 = svgC1.append("g")
+    .attr("id", "plot-c-1")
+    .attr("transform", "translate(" + marginB.left + "," + marginB.top + ")");
+
+  // Groups with IDs expected by autograder
+  var linesC1   = plotC1.append("g").attr("id", "lines-c-1");
+  var xAxisC1   = plotC1.append("g").attr("id", "x-axis-c-1")
+                        .attr("transform", "translate(0," + heightB + ")");
+  var yAxisC1   = plotC1.append("g").attr("id", "y-axis-c-1");
+  var symbolsC1 = plotC1.append("g").attr("id", "symbols-c-1");
+  var legendC1  = plotC1.append("g").attr("id", "legend-c-1");
+
+  var xC1 = d3.scaleTime()
+    .domain(d3.extent(data, d => d.date))
+    .range([0, widthB]);
+
+  var yMaxC1 = d3.max(data, function(d) {
+    return d3.max(games, function(game) { return d[game]; });
+  });
+
+  var yC1 = d3.scaleSqrt()
+    .domain([0, yMaxC1])
+    .range([heightB, 0]);
+
+  xAxisC1.call(d3.axisBottom(xC1)
+    .ticks(d3.timeMonth.every(3))
+    .tickFormat(d3.timeFormat("%b %y")));
+
+  var yAxisC1Gen = d3.axisLeft(yC1)
+    .tickValues(d3.range(0, 100000, 10000))
+    .tickFormat(d3.format(",d"));
+
+  yAxisC1.call(yAxisC1Gen);
+
+  // Axis Labels
+  xAxisC1.append("text")
+    .attr("x", widthB / 2)
+    .attr("y", 45)
+    .attr("fill", "black")
+    .attr("text-anchor", "middle")
+    .text("Month");
+
+  yAxisC1.append("text")
+    .attr("transform", "rotate(-90)")
+    .attr("x", -heightB / 2)
+    .attr("y", -55)
+    .attr("fill", "black")
+    .attr("text-anchor", "middle")
+    .text("Num of Ratings");
+
+  
+  var lineC1 = d3.line()
+    .x(d => xC1(d.date))
+    .y(d => yC1(d.value));
+
+  games.forEach(function(game) {
+
+    var gameData = data.map(d => ({
+      date: d.date,
+      value: d[game]
+    }));
+
+    linesC1.append("path")
+      .datum(gameData)
+      .attr("class", "line")
+      .attr("stroke", color(game))
+      .attr("fill", "none")
+      .attr("d", lineC1);
+
+    // line label (slightly to the right of last point)
+    var last = gameData[gameData.length - 1];
+
+    linesC1.append("text")
+      .attr("x", xC1(last.date) + 5)
+      .attr("y", yC1(last.value))
+      .attr("fill", color(game))
+      .attr("dy", "0.35em")
+      .text(game);
+  });
+
+  // Ranking circles
+var tickDatesC1 = xC1.ticks(d3.timeMonth.every(3));
+
+rankGames.forEach(function(game){
+
+  tickDatesC1.forEach(function(tickDate){
+
+    var point = data.find(d=>+d.date===+tickDate);
+
+    if(point){
+
+      var cx = xC1(point.date);
+      var cy = yC1(point[game]);
+
+      symbolsC1.append("circle")
+        .attr("cx",cx)
+        .attr("cy",cy)
+        .attr("r",12)
+        .attr("fill",color(game));
+
+      symbolsC1.append("text")
+        .attr("x",cx)
+        .attr("y",cy)
+        .attr("text-anchor","middle")
+        .attr("dy","0.35em")
+        .attr("fill","white")
+        .style("font-size","9px")
+        .text(point[game+"_rank"]);
+    }
+  });
+});
+
+// Legend (outside bottom-right, same as part 2)
+var legendX = widthB + 40;
+var legendY = heightB + 20;
+
+legendC1.append("circle")
+  .attr("cx",legendX)
+  .attr("cy",legendY)
+  .attr("r",12)
+  .attr("fill","black");
+
+legendC1.append("text")
+  .attr("x",legendX)
+  .attr("y",legendY)
+  .attr("text-anchor","middle")
+  .attr("dy","0.35em")
+  .attr("fill","white")
+  .style("font-size","9px")
+  .text("rank");
+
+legendC1.append("text")
+  .attr("x",legendX+25)
+  .attr("y",legendY)
+  .attr("dy","0.35em")
+  .text("BoardGameGeek Rank");
+
+// ============================================
+// Q3.3-2  Log Scale
+// ============================================
+
+var svgC2 = d3.select("body")
+  .append("svg")
+  .attr("id", "svg-c-2")
+  .attr("width", widthB + marginB.left + marginB.right)
+  .attr("height", heightB + marginB.top + marginB.bottom);
+
+svgC2.append("text")
+  .attr("id","title-c-2")
+  .attr("x",(widthB + marginB.left + marginB.right)/2)
+  .attr("y",30)
+  .attr("text-anchor","middle")
+  .style("font-weight","bold")
+  .text("Number of Ratings 2016–2020 (Log Scale)");
+
+var plotC2 = svgC2.append("g")
+  .attr("id","plot-c-2")
+  .attr("transform","translate("+marginB.left+","+marginB.top+")");
+
+var linesC2   = plotC2.append("g").attr("id","lines-c-2");
+var xAxisC2   = plotC2.append("g").attr("id","x-axis-c-2")
+                    .attr("transform","translate(0,"+heightB+")");
+var yAxisC2   = plotC2.append("g").attr("id","y-axis-c-2");
+var symbolsC2 = plotC2.append("g").attr("id","symbols-c-2");
+var legendC2  = plotC2.append("g").attr("id","legend-c-2");
+
+var xC2 = d3.scaleTime()
+  .domain(d3.extent(data,d=>d.date))
+  .range([0,widthB]);
+
+var yC2 = d3.scaleLog()
+  .domain([1,
+    d3.max(data,d=>d3.max(games,g=>d[g]))
+  ])
+  .range([heightB,0]);
+
+  xAxisC2.call(d3.axisBottom(xC2)
+    .ticks(d3.timeMonth.every(3))
+    .tickFormat(d3.timeFormat("%b %y")));
+
+  yAxisC2.call(d3.axisLeft(yC2));
+
+  // Axis Labels
+  xAxisC2.append("text")
+    .attr("x", widthB / 2)
+    .attr("y", 45)
+    .attr("fill", "black")
+    .attr("text-anchor", "middle")
+    .text("Month");
+
+  yAxisC2.append("text")
+    .attr("transform", "rotate(-90)")
+    .attr("x", -heightB / 2)
+    .attr("y", -55)
+    .attr("fill", "black")
+    .attr("text-anchor", "middle")
+    .text("Num of Ratings");
+
+var lineC2 = d3.line()
+  .x(d=>xC2(d.date))
+  .y(d=>yC2(Math.max(1,d.value)));
+
+games.forEach(function(game){
+
+  var gameData = data.map(d=>({
+    date:d.date,
+    value:Math.max(1,d[game])   // clamp to 1 for log scale
+  }));
+
+  linesC2.append("path")
+    .datum(gameData)
+    .attr("class","line")
+    .attr("stroke",color(game))
+    .attr("fill","none")
+    .attr("d",lineC2);
+
+  // line label (slightly to the right of last point, like part 2)
+  var last = gameData[gameData.length-1];
+
+  linesC2.append("text")
+    .attr("x",xC2(last.date) + 5)
+    .attr("y",yC2(last.value))
+    .attr("fill",color(game))
+    .attr("dy","0.35em")
+    .text(game);
+});
+
+// Ranking circles (log safe)
+var tickDatesC2 = xC2.ticks(d3.timeMonth.every(3));
+
+rankGames.forEach(function(game){
+
+  tickDatesC2.forEach(function(tickDate){
+
+    var point = data.find(d=>+d.date===+tickDate);
+
+    if(point){
+
+      var value = Math.max(1,point[game]);
+
+      symbolsC2.append("circle")
+        .attr("cx",xC2(point.date))
+        .attr("cy",yC2(value))
+        .attr("r",12)
+        .attr("fill",color(game));
+
+      symbolsC2.append("text")
+        .attr("x",xC2(point.date))
+        .attr("y",yC2(value))
+        .attr("text-anchor","middle")
+        .attr("dy","0.35em")
+        .attr("fill","white")
+        .style("font-size","9px")
+        .text(point[game+"_rank"]);
+    }
+  });
+});
+
+// Legend
+legendC2.append("circle")
+  .attr("cx",legendX)
+  .attr("cy",legendY)
+  .attr("r",12)
+  .attr("fill","black");
+
+legendC2.append("text")
+  .attr("x",legendX)
+  .attr("y",legendY)
+  .attr("text-anchor","middle")
+  .attr("dy","0.35em")
+  .attr("fill","white")
+  .style("font-size","9px")
+  .text("rank");
+
+legendC2.append("text")
+  .attr("x",legendX+25)
+  .attr("y",legendY)
+  .attr("dy","0.35em")
+  .text("BoardGameGeek Rank");
+
+// Username bottom-right
+svgC2.append("text")
+  .attr("x",widthB + marginB.left + marginB.right - 10)
+  .attr("y",heightB + marginB.top + marginB.bottom - 10)
+  .attr("text-anchor","end")
+  .style("font-size","12px")
+  .text("YOUR-NAME-HERE");
+
+});
+</script>
+</body>

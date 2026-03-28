@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<head>
+<style>
+
+path.link {
+  fill: none;
+  stroke: #666;
+  stroke-width: 1.5px;
+}
+
+circle {
+  fill: #ccc;
+  stroke: #fff;
+  stroke: black;
+  stroke-width: 1.5px;
+}
+
+text {
+  fill: #000;
+  font: 10px sans-serif;
+  pointer-events: none;
+}
+
+/* pinned nodes will have a distinct outline color */
+circle.pinned {
+  stroke: #d62728; /* red outline to distinguish pinned nodes */
+  stroke-width: 3px;
+}
+
+</style>
+<meta charset="utf-8">
+<title></title>
+</head>
+
+<body>
+<script type="text/javascript" src="../lib/d3.v5.min.js"></script>
+<script>
+
+d3.dsv(",", "board_games.csv", function(d) {
+  return {
+    source: d.source,
+    target: d.target,
+    value: +d.value
+  }
+}).then(function(data) {
+
+  var links = data;
+
+  var nodes = {};
+
+  // compute the distinct nodes from the links.
+  links.forEach(function(link) {
+      link.source = nodes[link.source] || (nodes[link.source] = {name: link.source});
+      link.target = nodes[link.target] || (nodes[link.target] = {name: link.target});
+  });
+
+  var width = 1200,
+      height = 700;
+
+  // compute node degrees for the undirected graph
+  Object.values(nodes).forEach(function(n) {
+      n.degree = 0;
+  });
+
+  links.forEach(function(l) {
+      l.source.degree += 1;
+      l.target.degree += 1;
+  });
+
+  var degreeValues = Object.values(nodes).map(function(n) { return n.degree; });
+  var degreeExtent = d3.extent(degreeValues);
+  if (degreeExtent[0] === degreeExtent[1]) {
+      // avoid zero-length domain
+      degreeExtent[0] = 0;
+  }
+
+  // scale for node radius based on degree (avoid extreme sizes)
+  var radiusScale = d3.scaleLinear()
+      .domain(degreeExtent)
+      .range([5, 20]);
+
+  // scale for node color based on degree (lighter to darker blues)
+  var colorScale = d3.scaleLinear()
+      .domain([degreeExtent[0], (degreeExtent[0] + degreeExtent[1]) / 2, degreeExtent[1]])
+      .range(["#deebf7", "#9ecae1", "#08519c"]);
+
+  var force = d3.forceSimulation()
+      .nodes(d3.values(nodes))
+      .force("link", d3.forceLink(links).distance(100))
+      .force('center', d3.forceCenter(width / 2, height / 2))
+      .force("x", d3.forceX())
+      .force("y", d3.forceY())
+      .force("charge", d3.forceManyBody().strength(-250))
+      .alphaTarget(1)
+      .on("tick", tick);
+
+
+  var svg = d3.select("body").append("svg")
+      .attr("width", width)
+      .attr("height", height);
+
+
+  // add the links
+  var path = svg.append("g")
+      .selectAll("path")
+      .data(links)
+      .enter()
+      .append("path")
+      .attr("class", function(d) { return "link " + d.type; })
+      .style("stroke", function(d) {
+          // style edges based on similarity value
+          return d.value === 0 ? "gray" : "green";
+      })
+      .style("stroke-width", function(d) {
+          return d.value === 0 ? 3 : 1;
+      })
+      .style("stroke-dasharray", function(d) {
+          // dashed for value 1, solid for value 0
+          return d.value === 1 ? "4,4" : null;
+      });
+
+  // define the nodes
+  var node = svg.selectAll(".node")
+      .data(force.nodes())
+      .enter().append("g")
+      .attr("class", "node")
+      .call(d3.drag()
+          .on("start", dragstarted)
+          .on("drag", dragged)
+          .on("end", dragended))
+      .on("dblclick", dblclicked);
+
+  node.append("circle")
+      .attr("id", function(d){
+         return (d.name.replace(/\s+/g,'').toLowerCase());
+      })
+      .attr("r", function(d) {
+         return radiusScale(d.degree);
+      })
+      .style("fill", function(d) {
+         d.baseColor = colorScale(d.degree);
+         return d.baseColor;
+      });
+
+  // add node labels (top-right of each node), bold and moving with the node
+  node.append("text")
+      .text(function(d) { return d.name; })
+      .style("font-weight", "bold")
+      .attr("dx", function(d) {
+          return radiusScale(d.degree) + 2;
+      })
+      .attr("dy", function(d) {
+          return -(radiusScale(d.degree) + 2);
+      });
+
+  // add the curvy lines
+  function tick() {
+      path.attr("d", function(d) {
+          var dx = d.target.x - d.source.x,
+              dy = d.target.y - d.source.y,
+              dr = Math.sqrt(dx * dx + dy * dy);
+          return "M" +
+              d.source.x + "," +
+              d.source.y + "A" +
+              dr + "," + dr + " 0 0,1 " +
+              d.target.x + "," +
+              d.target.y;
+      });
+
+      node.attr("transform", function(d) {
+          return "translate(" + d.x + "," + d.y + ")"; 
+      });
+  };
+
+  function dragstarted(d) {
+      if (!d3.event.active) force.alphaTarget(0.3).restart();
+      // start dragging: pin the node and change its color
+      d.fixed = true;
+      d.fx = d.x;
+      d.fy = d.y;
+      d3.select(this).select("circle")
+          .classed("pinned", true)
+          .style("fill", "orange");
+  };
+
+  function dragged(d) {
+      d.fx = d3.event.x;
+      d.fy = d3.event.y;
+  };
+
+  function dragended(d) {
+      if (!d3.event.active) force.alphaTarget(0);
+  };
+
+  // double-clicking a pinned node will unpin it and remove its mark
+  function dblclicked(d) {
+      if (d.fixed) {
+          d.fixed = false;
+          d.fx = null;
+          d.fy = null;
+          d3.select(this).select("circle")
+              .classed("pinned", false)
+              .style("fill", d.baseColor);
+          if (!d3.event.active) {
+              force.alphaTarget(0.3).restart();
+          }
+      }
+  };
+  
+}).catch(function(error) {
+  console.log(error);
+});
+
+</script>
+</body>
+</html>
+
